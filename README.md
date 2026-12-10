@@ -30,3 +30,5 @@ Apache-2.0. See LICENSE and NOTICE.
 ## Commercial roadmap
 
 Local AI Orchestrator: planned USD 199 per workstation, perpetual license for a specified major version. The full commercial product is not released or available for purchase. This module is free.
+## 0.2.0-beta.1
+Queue.renew(task) extends a live claim atomically without changing its attempt count. An expired, superseded or out-of-scope claim cannot be renewed. Hosts must arrange periodic heartbeats and idempotent handlers; this is not exactly-once execution or a protection against clock jumps. Stable v0.1.0 unchanged.

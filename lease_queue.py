@@ -92,6 +92,20 @@ class Queue:
             c.execute("UPDATE tasks SET state=?,result=?,error=?,token=NULL,lease_until=0 WHERE id=?",(state,data,error,task["id"]))
             return {"id":task["id"],"state":state}
 
+    def renew(self,task):
+        """Extend a live claim; expired or superseded claims cannot be revived."""
+        if not isinstance(task,dict) or not isinstance(task.get("id"),str) or not isinstance(task.get("token"),str):
+            raise ValueError("claim id and token required")
+        with self.db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            now=self.now()
+            row=c.execute("SELECT lease_until,kind FROM tasks WHERE id=? AND token=? AND state='running' AND lease_until>?",(task["id"],task["token"],now)).fetchone()
+            if not row or row["kind"] not in self.kinds:
+                return {"id":task["id"],"state":"lease_lost"}
+            deadline=max(row["lease_until"],now+self.lease)
+            c.execute("UPDATE tasks SET lease_until=? WHERE id=? AND token=?",(deadline,task["id"],task["token"]))
+            return {"id":task["id"],"state":"running","lease_until":deadline}
+
     def status(self,limit=25):
         if type(limit) is not int or not 1<=limit<=1000:
             raise ValueError("invalid limit")
