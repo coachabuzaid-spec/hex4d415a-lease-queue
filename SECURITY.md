@@ -1,0 +1,2 @@
+# Security
+Use trusted database paths and callers. Claim tokens prevent accidental stale completion, not unauthorized access. Protect the database, avoid storing secrets, use idempotent handlers, and do not publish private task records. Use private vulnerability reporting if available.
