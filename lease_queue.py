@@ -65,7 +65,8 @@ class Queue:
         with self.db() as c:
             c.execute("BEGIN IMMEDIATE")
             now=self.now()
-            c.execute("UPDATE tasks SET state=CASE WHEN attempt>=max_attempts THEN 'failed' ELSE 'queued' END,error='expired worker lease',token=NULL,lease_until=0 WHERE state='running' AND lease_until<=?",(now,))
+            marks=",".join("?" for _ in self.kinds)
+            c.execute("UPDATE tasks SET state=CASE WHEN attempt>=max_attempts THEN 'failed' ELSE 'queued' END,error='expired worker lease',token=NULL,lease_until=0 WHERE state='running' AND lease_until<=? AND kind IN ("+marks+")",(now,*self.kinds))
             # Do not claim tasks outside the configured allowlist.
             marks=",".join("?" for _ in self.kinds)
             row=c.execute("SELECT * FROM tasks WHERE state='queued' AND kind IN ("+marks+") ORDER BY created,rowid LIMIT 1",tuple(self.kinds)).fetchone()
@@ -85,8 +86,8 @@ class Queue:
         with self.db() as c:
             c.execute("BEGIN IMMEDIATE")
             now=self.now()
-            row=c.execute("SELECT attempt,max_attempts FROM tasks WHERE id=? AND token=? AND state='running' AND lease_until>?",(task["id"],task["token"],now)).fetchone()
-            if not row:
+            row=c.execute("SELECT attempt,max_attempts,kind FROM tasks WHERE id=? AND token=? AND state='running' AND lease_until>?",(task["id"],task["token"],now)).fetchone()
+            if not row or row["kind"] not in self.kinds:
                 return {"id":task["id"],"state":"lease_lost"}
             state="done" if error is None else ("queued" if row["attempt"]<row["max_attempts"] else "failed")
             c.execute("UPDATE tasks SET state=?,result=?,error=?,token=NULL,lease_until=0 WHERE id=?",(state,data,error,task["id"]))
